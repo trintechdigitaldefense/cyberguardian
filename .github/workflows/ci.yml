@@ -85,7 +85,7 @@ jobs:
           PROJECT="cg-compose-ci"
           cleanup() {
             (cd "$ROOT/deploy/docker" && docker compose -p "$PROJECT" down --volumes --remove-orphans) || true
-            rm -rf "$DATA_DIR"
+            sudo rm -rf "$DATA_DIR"
           }
           trap cleanup EXIT
           export CG_DATA_HOST_DIR="$DATA_DIR"
