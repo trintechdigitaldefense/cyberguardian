@@ -44,10 +44,11 @@ Never restore over the active data directory. Restore to a new, empty path on a 
 python3 scripts/restore_data.py \
   --archive /mnt/encrypted-offhost-backups/cyberguardian-data-YYYYMMDDTHHMMSSZ.tar.gz \
   --manifest /mnt/encrypted-offhost-backups/cyberguardian-data-YYYYMMDDTHHMMSSZ.tar.gz.manifest.json \
-  --destination /var/lib/cyberguardian-restore-test
+  --destination /var/lib/cyberguardian-restore-test \\
+  --runtime-uid 10001 --runtime-gid 10001
 ```
 
-The restore utility verifies the archive SHA-256, rejects traversal paths and special files, refuses an existing destination, verifies every restored file hash, runs SQLite integrity checks, and verifies the audit ledger before publishing the restored directory. Files are restored with restrictive owner-only permissions.
+The restore utility verifies the archive SHA-256, rejects traversal paths and special files, refuses an existing destination, verifies every restored file hash, runs SQLite integrity checks, and verifies the audit ledger before publishing the restored directory. Files are restored with restrictive owner-only permissions and assigned to the container runtime UID/GID (10001 by default). Run the restore as root to assign that ownership, or run it as the target UID/GID.
 
 After restoration:
 1. Compare the reported database set, audit record count and ledger head with the backup manifest.
