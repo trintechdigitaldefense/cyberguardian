@@ -371,6 +371,18 @@ jobs:
           docker build --pull -t cyberguardian-dashboard:scan dashboard
           docker build --pull -t cyberguardian-decision-service:scan control-plane/decision-service
           docker build --pull -t cyberguardian-nad-processor:scan control-plane/nad-processor
+      - name: Assert patched Debian packages in all production images
+        run: |
+          for image in cyberguardian-api:scan cyberguardian-dashboard:scan cyberguardian-decision-service:scan cyberguardian-nad-processor:scan; do
+            for package in libzstd1 libssl3t64 openssl; do
+              version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' "$package")"
+              echo "$image $package $version"
+              case "$package" in
+                libzstd1) dpkg --compare-versions "$version" ge "1.5.7+dfsg-1+deb13u1" ;;
+                libssl3t64|openssl) dpkg --compare-versions "$version" ge "3.5.10-1~deb13u1" ;;
+              esac
+            done
+          done
       - name: Scan API image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
