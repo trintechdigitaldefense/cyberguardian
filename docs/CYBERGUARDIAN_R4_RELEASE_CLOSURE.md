@@ -24,7 +24,7 @@ Merge order is #22, then #23, then #24, then #26, then #25. After each merge, re
 | Dependency and image supply chain | pip-audit clean, Trivy HIGH/CRITICAL scan clean, Python and image SBOM artifacts retained, Dependabot enabled | Implemented; final Trivy run pending |
 | Transitive dependency reproducibility | Resolver-complete hash-locked dependency files used by every Docker build and CI job | PR #26 in progress; exact lock verification pending |
 | Backup creation | Full offline data archive, SQLite integrity, audit-ledger head, manifest and archive hash | Synthetic implementation/tests pending CI |
-| Independent backup custody | Encrypted off-host destination under separate administrative control, retention and access evidence | Outstanding |
+| Independent backup custody | Encrypted off-host destination under separate administrative control, retention/access evidence, and measured RPO/RTO | Outstanding |
 | Restore | Restore to a new disposable Linux data path, file hash verification, SQLite integrity, audit head and runtime UID/GID | Synthetic implementation/tests pending CI; independent-host drill outstanding |
 | Monitoring coverage | All four HTTP services, outbox heartbeat/queue, SQLite integrity, audit-ledger integrity and private data permissions | Implemented; CI validation pending |
 | Alert delivery | Real HTTPS receiver, successful test event, operator acknowledgement, after-hours escalation and recovery event | Code/tests implemented; real endpoint not configured or verified |
@@ -35,6 +35,7 @@ Merge order is #22, then #23, then #24, then #26, then #25. After each merge, re
 | DEV-01 | Two independently enrolled physical agents | Outstanding controlled lab drill |
 | TEN-01 | Two-tenant authorization and isolation evidence | Outstanding controlled lab drill |
 | AUD-01 | Independently administered backup/restore and post-restore append | Outstanding controlled lab drill |
+| External watchdog | Independent monitor confirms the host/timer heartbeat and detects a stopped health-monitor schedule | Outstanding |
 | Supervised pilot | 24-hour staffed observation, alert acknowledgement, escalation coverage, recovery and signed operator report | Not started; requires approved client-free lab or pilot scope |
 
 ## Controlled drill safety
