@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--archive", required=True)
     parser.add_argument("--manifest", default=None)
     parser.add_argument("--destination", required=True, help="New path; existing directories are never overwritten")
+    parser.add_argument("--runtime-uid", type=int, default=10001)
+    parser.add_argument("--runtime-gid", type=int, default=10001)
     args = parser.parse_args(argv)
 
     archive_path = Path(args.archive).expanduser().resolve()
@@ -144,6 +146,15 @@ def main(argv: list[str] | None = None) -> int:
         if databases != manifest.get("sqlite_integrity", {}):
             raise RuntimeError("restored SQLite database set differs from manifest")
 
+        current_uid = os.geteuid()
+        current_gid = os.getegid()
+        if current_uid == 0:
+            for path in [data_root, *data_root.rglob("*")]:
+                os.chown(path, args.runtime_uid, args.runtime_gid, follow_symlinks=False)
+        elif current_uid != args.runtime_uid or current_gid != args.runtime_gid:
+            raise RuntimeError(
+                "restore must run as root or as the target container runtime UID/GID"
+            )
         os.chmod(data_root, 0o700)
         os.replace(data_root, destination)
         print(json.dumps({
@@ -151,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             "destination": str(destination),
             "files": len(expected),
             "sqlite_databases": databases,
-            "audit_records": ledger_status["records"],
+            "audit_records": ledger_status["records"],\n            "runtime_uid": args.runtime_uid,\n            "runtime_gid": args.runtime_gid,
         }, sort_keys=True))
         return 0
     except (OSError, ValueError, KeyError, json.JSONDecodeError, RuntimeError, sqlite3.Error, tarfile.TarError) as exc:
