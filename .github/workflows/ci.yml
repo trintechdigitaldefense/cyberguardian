@@ -42,15 +42,31 @@ jobs:
       - name: Start container smoke test
         run: |
           docker run -d --name cg-api -p 18080:8080 cyberguardian-api:ci
+          code=""
           for i in $(seq 1 30); do
             code=$(curl --connect-timeout 1 --max-time 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18080/health || true)
             if [ "$code" = "200" ]; then
-              echo "API health check passed"
+              echo "API HTTP health endpoint passed"
+              break
+            fi
+            sleep 1
+          done
+          if [ "$code" != "200" ]; then
+            docker logs cg-api || true
+            exit 1
+          fi
+          health=""
+          for i in $(seq 1 30); do
+            health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' cg-api 2>/dev/null || true)
+            if [ "$health" = "healthy" ]; then
+              echo "API Docker health status passed"
               exit 0
             fi
             sleep 1
           done
+          docker inspect cg-api || true
           docker logs cg-api || true
+          echo "API container did not become healthy (status: $health)"
           exit 1
       - name: Cleanup
         if: always()
@@ -131,6 +147,30 @@ jobs:
             docker compose -p "$PROJECT" logs --no-color
             exit 1
           fi
+          all_healthy=0
+          for _ in $(seq 1 60); do
+            health_output="$(docker compose -p "$PROJECT" ps --format '{{.Service}}={{.Health}}')"
+            healthy=1
+            for service in api dashboard decision-service nad-processor outbox-worker; do
+              if ! grep -Fqx "$service=healthy" <<< "$health_output"; then
+                healthy=0
+                break
+              fi
+            done
+            if [ "$healthy" = "1" ]; then
+              all_healthy=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$all_healthy" != "1" ]; then
+            docker compose -p "$PROJECT" ps
+            docker compose -p "$PROJECT" logs --no-color
+            echo "Not every Compose service reached healthy state"
+            exit 1
+          fi
+          echo "All five Compose services reached healthy state"
+          docker compose -p "$PROJECT" ps
           docker compose -p "$PROJECT" exec -T dashboard python - <<'PY'
           import re
           from fastapi.testclient import TestClient
