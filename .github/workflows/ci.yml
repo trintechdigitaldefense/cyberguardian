@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   python:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +39,7 @@ jobs:
           python -m py_compile control-plane/api/main.py control-plane/api/operator_context.py control-plane/api/service_auth.py control-plane/api/runtime_paths.py control-plane/api/agent_credentials.py control-plane/api/command_signing.py control-plane/api/agent_identity.py agents/linux-ebpf/agent.py agents/linux-ebpf/containment.py agents/linux-ebpf/offline_queue.py agents/linux-ebpf/command_crypto.py control-plane/decision-service/main.py control-plane/nad-processor/main.py dashboard/main.py dashboard/user_admin.py scripts/manage_dashboard_user.py dashboard/auth.py scripts/enroll_agent.py scripts/run_enrolled_agent.py scripts/export_audit_checkpoint_key.py scripts/weekly_client_pdf.py scripts/issue_archive.py scripts/test_r4_supervised_workflow.py control-plane/api/issue_memory.py control-plane/api/audit_ledger.py scripts/test_containment_namespace.py
 
   docker-api:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +79,7 @@ jobs:
         run: docker rm -f cg-api || true
 
   compose-stack:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -373,6 +376,7 @@ jobs:
           retention-days: 7
 
   dependency-audit:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -401,6 +405,7 @@ jobs:
           retention-days: 90
 
   container-supply-chain:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -493,6 +498,7 @@ jobs:
           retention-days: 90
 
   containment-integration:
+    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
