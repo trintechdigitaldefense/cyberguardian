@@ -135,3 +135,8 @@ See [docs/HARDENING.md](docs/HARDENING.md) and [docs/PILOT_SCOPE.md](docs/PILOT_
 
 Authorized defensive use only — TrinTech Digital Defense.  
 **Contact:** trintechdigitaldefense@gmail.com · +1 (868) 362-0679
+
+
+## Operational readiness status
+
+CyberGuardian is a supervised, human-gated pilot control plane. It is not approved for client production response or marketed as an operational containment service until the operational drill gates in [docs/OPERATIONAL_DRILL_GATES.md](docs/OPERATIONAL_DRILL_GATES.md) have passed on the intended deployment topology. Keep Client Mode ON and the control plane private. Automated tests and a healthy dashboard do not substitute for physical process/power/storage recovery drills or two-device/two-tenant isolation evidence.
