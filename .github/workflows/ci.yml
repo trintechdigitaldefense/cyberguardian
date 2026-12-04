@@ -325,6 +325,49 @@ jobs:
           CG_AGENT_TEST_CREDENTIAL_FILE="$CREDENTIAL_FILE" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
 
+
+  generate-hash-locks:
+    if: github.head_ref == 'r4-hash-locked-dependencies' || github.ref_name == 'r4-hash-locked-dependencies'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate resolver-complete hash locks
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pip-tools==7.7.0
+          set -euo pipefail
+          for py in 310 311 312; do
+            version="${py:0:1}.${py:1:1}.${py:2:1}"
+            pip-compile --generate-hashes --allow-unsafe --python-version "$version" --output-file "requirements-py${py}.lock" requirements.txt
+            pip-compile --generate-hashes --allow-unsafe --python-version "$version" --output-file "requirements-dev-py${py}.lock" requirements-dev.txt
+          done
+          for spec in control-plane/api control-plane/decision-service control-plane/nad-processor dashboard; do
+            pip-compile --generate-hashes --allow-unsafe --python-version 3.12 --output-file "$spec/requirements.lock" "$spec/requirements.txt"
+          done
+          for file in requirements-py310.lock requirements-py311.lock requirements-py312.lock requirements-dev-py310.lock requirements-dev-py311.lock requirements-dev-py312.lock control-plane/api/requirements.lock control-plane/decision-service/requirements.lock control-plane/nad-processor/requirements.lock dashboard/requirements.lock; do
+            echo "<<<LOCK_BEGIN:$file>>>"
+            cat "$file"
+            echo "<<<LOCK_END:$file>>>"
+          done
+      - name: Upload generated hash locks
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberguardian-hash-lock-bootstrap
+          path: |
+            requirements-py*.lock
+            requirements-dev-py*.lock
+            control-plane/api/requirements.lock
+            control-plane/decision-service/requirements.lock
+            control-plane/nad-processor/requirements.lock
+            dashboard/requirements.lock
+          if-no-files-found: error
+          retention-days: 7
+
   dependency-audit:
     runs-on: ubuntu-latest
     permissions:
