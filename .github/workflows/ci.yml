@@ -324,6 +324,118 @@ jobs:
           PY
           CG_AGENT_TEST_CREDENTIAL_FILE="$CREDENTIAL_FILE" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies and audit tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.0
+          python -m pip check
+      - name: Audit pinned Python dependency tree
+        run: pip-audit --strict -r requirements.txt
+      - name: Generate CycloneDX Python environment SBOM
+        run: cyclonedx-py environment "$(python -c 'import sys; print(sys.prefix)')" --spec-version 1.6 --output-format JSON --output-file cyberguardian-python-sbom.cdx.json
+      - name: Upload Python SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberguardian-python-sbom
+          path: cyberguardian-python-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+  container-supply-chain:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all production service images
+        run: |
+          docker build --pull -t cyberguardian-api:scan control-plane/api
+          docker build --pull -t cyberguardian-dashboard:scan dashboard
+          docker build --pull -t cyberguardian-decision-service:scan control-plane/decision-service
+          docker build --pull -t cyberguardian-nad-processor:scan control-plane/nad-processor
+      - name: Scan API image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-api:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan dashboard image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-dashboard:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan decision service image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-decision-service:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan NAD processor image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-nad-processor:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Generate API image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-api:scan
+          format: cyclonedx
+          output: cyberguardian-api-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate dashboard image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-dashboard:scan
+          format: cyclonedx
+          output: cyberguardian-dashboard-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate decision service image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-decision-service:scan
+          format: cyclonedx
+          output: cyberguardian-decision-service-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate NAD processor image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-nad-processor:scan
+          format: cyclonedx
+          output: cyberguardian-nad-processor-sbom.cdx.json
+          exit-code: "0"
+      - name: Upload container SBOMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberguardian-container-sboms
+          path: cyberguardian-*-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
   containment-integration:
     runs-on: ubuntu-latest
     steps:
