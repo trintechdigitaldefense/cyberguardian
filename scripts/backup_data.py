@@ -49,6 +49,18 @@ def check_services_stopped() -> None:
     )
     if pgrep.returncode == 0 and pgrep.stdout.strip():
         raise RuntimeError("CyberGuardian worker/API processes still appear to be running")
+    project = os.environ.get("CG_COMPOSE_PROJECT")
+    if project:
+        compose_file = ROOT / "deploy" / "docker" / "docker-compose.yml"
+        result = subprocess.run(
+            ["docker", "compose", "-p", project, "-f", str(compose_file),
+             "ps", "--status", "running", "--services"],
+            capture_output=True, text=True, check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError("cannot verify Compose services are stopped; inspect Docker and retry")
+        if result.stdout.strip():
+            raise RuntimeError(f"Compose services are still running: {result.stdout.strip()}")
 
 
 def inspect_databases(source: Path) -> dict[str, str]:
