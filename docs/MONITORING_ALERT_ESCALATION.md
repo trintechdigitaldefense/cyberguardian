@@ -18,7 +18,7 @@ The Compose deployment publishes the decision-service and NAD health ports only 
 Set an HTTPS JSON webhook URL and a unique bearer token in a protected host environment file. Do not put either value in Git, Compose YAML, command-line arguments or logs.
 
 ```bash
-sudo install -o 10001 -g 10001 -m 0600 /dev/null /etc/cyberguardian/monitoring.env
+sudo install -o root -g root -m 0600 /dev/null /etc/cyberguardian/monitoring.env
 sudoedit /etc/cyberguardian/monitoring.env
 ```
 
