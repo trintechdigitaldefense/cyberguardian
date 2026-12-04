@@ -6,11 +6,13 @@ if [[ "${CG_BACKUP_SERVICES_STOPPED:-}" != "YES" ]]; then
   echo "After verifying the services are stopped, set CG_BACKUP_SERVICES_STOPPED=YES." >&2
   exit 2
 fi
+DATA_DIR="${CG_DATA_DIR:-$ROOT/data}"
+if [[ "$DATA_DIR" != /* ]]; then DATA_DIR="$ROOT/$DATA_DIR"; fi
 if [[ $# -ne 1 ]]; then
   echo "Usage: CG_BACKUP_SERVICES_STOPPED=YES $0 /path/to/private/off-host-backups" >&2
   exit 2
 fi
 exec python3 "$ROOT/scripts/backup_data.py" \
-  --source "${CG_DATA_DIR:-$ROOT/data}" \
+  --source "$DATA_DIR" \
   --destination "$1" \
   --services-stopped
