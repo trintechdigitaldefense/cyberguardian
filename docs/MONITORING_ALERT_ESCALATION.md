@@ -76,7 +76,18 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-Install these as `cyberguardian-health.service` and `cyberguardian-health.timer`, then enable the timer. Adjust repository and data paths for the actual host. Verify the service account can read the app files and write only to the protected monitoring state file.
+The repository includes ready-to-install templates at `deploy/systemd/cyberguardian-health.service` and `deploy/systemd/cyberguardian-health.timer`. For the template defaults, place the checkout at `/opt/cyberguardian`, create `/var/lib/cyberguardian` owned by UID/GID 10001, and install the protected environment file. Then run:
+
+```bash
+sudo install -m 0644 deploy/systemd/cyberguardian-health.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/cyberguardian-health.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cyberguardian-health.timer
+sudo systemctl start cyberguardian-health.service
+sudo systemctl status cyberguardian-health.timer cyberguardian-health.service
+```
+
+Adjust repository and data paths in the unit before installation if your host differs. Verify the service account can read the app files and write only to the protected monitoring state file.
 
 ## Evidence and limitations
 
