@@ -8,7 +8,7 @@ Type=oneshot
 User=10001
 Group=10001
 WorkingDirectory=/opt/cyberguardian
-EnvironmentFile=/etc/cyberguardian/monitoring.env
+EnvironmentFile=-/etc/cyberguardian/monitoring.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/opt/cyberguardian/scripts/client_health.sh
 UMask=0077
