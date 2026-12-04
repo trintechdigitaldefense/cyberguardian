@@ -11,9 +11,10 @@ This register defines the evidence required to close the R4 engineering work and
 | Docker health and startup readiness | #22 | Review complete; merge authorization pending | Exact-head CI run 47446277945 passed all six jobs |
 | Non-root and read-only container runtime | #23 | Ready for review; stacked on #22 | Exact-head CI run 47447683773 passed all six jobs |
 | Dependency audit, image scanning and SBOM | #24 | Draft; CI re-run required after scanner-version correction | pip-audit previously passed; Trivy job must complete on exact head |
+| Hash-locked dependency installs | #26 | Draft; lock generation and exact-head CI pending | Python 3.10/3.11/3.12 and per-image resolver-complete hashes; pip install --require-hashes |
 | Backup/restore and alert escalation | #25 | Draft; exact-head CI pending | Synthetic backup/restore and webhook tests, full Docker and scanner matrix |
 
-Merge order is #22, then #23, then #24, then #25. After each merge, retarget the next PR to `r4-operational-drill-runbooks`, rerun the complete CI suite on the updated base, and obtain explicit owner authorization before merging. `main` and R5 remain untouched.
+Merge order is #22, then #23, then #24, then #26, then #25. After each merge, retarget the next PR to `r4-operational-drill-runbooks`, rerun the complete CI suite on the updated base, and obtain explicit owner authorization before merging. `main` and R5 remain untouched.
 
 ## Operational acceptance gates
 
@@ -21,7 +22,7 @@ Merge order is #22, then #23, then #24, then #25. After each merge, retarget the
 |---|---|---|
 | Docker runtime hardening | Exact-head CI verifies non-root UID, read-only rootfs, dropped capabilities, no-new-privileges and writable data mount | Implemented; CI passed on PR #23 |
 | Dependency and image supply chain | pip-audit clean, Trivy HIGH/CRITICAL scan clean, Python and image SBOM artifacts retained, Dependabot enabled | Implemented; final Trivy run pending |
-| Transitive dependency reproducibility | Resolver-complete hash-locked dependency files used by every Docker build and CI job | Outstanding |
+| Transitive dependency reproducibility | Resolver-complete hash-locked dependency files used by every Docker build and CI job | PR #26 in progress; exact lock verification pending |
 | Backup creation | Full offline data archive, SQLite integrity, audit-ledger head, manifest and archive hash | Synthetic implementation/tests pending CI |
 | Independent backup custody | Encrypted off-host destination under separate administrative control, retention and access evidence | Outstanding |
 | Restore | Restore to a new disposable Linux data path, file hash verification, SQLite integrity, audit head and runtime UID/GID | Synthetic implementation/tests pending CI; independent-host drill outstanding |
