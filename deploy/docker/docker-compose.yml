@@ -2,6 +2,14 @@ version: "3.9"
 services:
   decision-service:
     build: ../../control-plane/decision-service
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     expose: ["8001"]
     environment:
       CG_PRODUCTION: ${CG_PRODUCTION:-1}
@@ -15,6 +23,14 @@ services:
     networks: [cg-backend]
   api:
     build: ../../control-plane/api
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     ports: ["127.0.0.1:8080:8080"]
     environment:
       DECISION_SERVICE_URL: http://decision-service:8001
@@ -42,6 +58,14 @@ services:
     networks: [cg-backend]
   nad-processor:
     build: ../../control-plane/nad-processor
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     environment:
       API_URL: http://api:8080
       CG_PRODUCTION: ${CG_PRODUCTION:-1}
@@ -58,6 +82,14 @@ services:
     networks: [cg-backend]
   outbox-worker:
     build: ../../control-plane/api
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     command:
       - python
       - outbox_worker.py
@@ -98,6 +130,14 @@ services:
     network_mode: none
   dashboard:
     build: ../../dashboard
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     ports: ["127.0.0.1:3000:3000"]
     environment:
       API_URL: http://api:8080
