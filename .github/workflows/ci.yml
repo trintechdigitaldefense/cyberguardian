@@ -351,7 +351,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pip-tools==7.7.0
           set -euo pipefail
-          py_tag="${PYTHON_VERSION//./}"
+          py_version="${{ matrix.python-version }}"
+          py_tag="${py_version//./}"
           pip-compile --generate-hashes --allow-unsafe --output-file "requirements-py${py_tag}.lock" requirements.txt
           pip-compile --generate-hashes --allow-unsafe --output-file "requirements-dev-py${py_tag}.lock" requirements-dev.txt
           if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
