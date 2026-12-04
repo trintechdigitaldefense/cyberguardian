@@ -85,7 +85,9 @@ services:
       CG_DATA_DIR: /app/data
     volumes:
       - ${CG_DATA_HOST_DIR:-../../data}:/app/data
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "outbox_worker.py", "--database", "/app/data/cyberguardian.db", "--ledger", "/app/data/audit_ledger.jsonl", "--heartbeat-file", "/app/data/outbox-worker.heartbeat", "--health-stale-seconds", "90", "--health-once"]
