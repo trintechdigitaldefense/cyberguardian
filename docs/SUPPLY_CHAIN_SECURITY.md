@@ -3,7 +3,7 @@
 ## CI controls
 
 - `pip-audit` checks the pinned Python runtime dependency tree against published vulnerability advisories. HIGH/CRITICAL Python advisories fail the job unless the dependency is updated or a documented, time-limited exception is approved.
-- Trivy scans all four distinct production images for HIGH and CRITICAL OS and language-library vulnerabilities. Unfixed findings are reported but do not fail solely because no vendor fix exists; they still require triage and risk acceptance before release.
+- Trivy scans all four distinct production images for HIGH and CRITICAL OS and language-library vulnerabilities. HIGH/CRITICAL findings fail CI whether or not a vendor fix is available. Any exception requires a documented, time-limited risk acceptance signed by the owner and independent reviewer.
 - CycloneDX SBOMs are generated for the Python runtime environment and each production image and retained as GitHub Actions artifacts for 90 days.
 - Dependabot checks Python dependencies, Docker base-image tags and GitHub Actions weekly. Updates still require review and CI; automated updates are not auto-merged.
 
