@@ -41,7 +41,7 @@ jobs:
         run: docker build --pull -t cyberguardian-api:ci control-plane/api
       - name: Start container smoke test
         run: |
-          docker run -d --name cg-api -p 18080:8080 cyberguardian-api:ci
+          docker run -d --name cg-api --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --tmpfs /app/data:rw,noexec,nosuid,size=64m,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges:true -p 18080:8080 cyberguardian-api:ci
           code=""
           for i in $(seq 1 30); do
             code=$(curl --connect-timeout 1 --max-time 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18080/health || true)
@@ -82,10 +82,12 @@ jobs:
           set -euo pipefail
           ROOT="$GITHUB_WORKSPACE"
           DATA_DIR="$(mktemp -d)"
+          CREDENTIAL_FILE="$RUNNER_TEMP/cg-compose-agent-credential.json"
           PROJECT="cg-compose-ci"
           cleanup() {
             (cd "$ROOT/deploy/docker" && docker compose -p "$PROJECT" down --volumes --remove-orphans) || true
-            rm -rf "$DATA_DIR"
+            rm -f "$CREDENTIAL_FILE"
+            sudo rm -rf "$DATA_DIR"
           }
           trap cleanup EXIT
           export CG_DATA_HOST_DIR="$DATA_DIR"
@@ -119,6 +121,9 @@ jobs:
           target.write_text(json.dumps(record), encoding="utf-8")
           target.chmod(0o600)
           PY
+          # Disposable CI directory: synthetic credentials and test-only data.
+          sudo chown -R 10001:10001 "$DATA_DIR"
+          sudo chmod 700 "$DATA_DIR"
           cd deploy/docker
           docker compose -p "$PROJECT" up -d --build
           ready=0
@@ -171,6 +176,33 @@ jobs:
           fi
           echo "All five Compose services reached healthy state"
           docker compose -p "$PROJECT" ps
+          python3 - <<'PY'
+          import json
+          import subprocess
+
+          project = "cg-compose-ci"
+          services = ["api", "dashboard", "decision-service", "nad-processor", "outbox-worker"]
+          for service in services:
+              container = subprocess.check_output(
+                  ["docker", "compose", "-p", project, "ps", "-q", service],
+                  text=True,
+              ).strip()
+              assert container, f"{service}: container not found"
+              inspected = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
+              config = inspected["Config"]
+              host = inspected["HostConfig"]
+              assert config.get("User") == "10001:10001", (service, config.get("User"))
+              assert host.get("ReadonlyRootfs") is True, (service, "root filesystem is writable")
+              assert "ALL" in (host.get("CapDrop") or []), (service, host.get("CapDrop"))
+              assert any(option.startswith("no-new-privileges") for option in (host.get("SecurityOpt") or [])), (service, host.get("SecurityOpt"))
+              print(f"{service}: non-root, read-only rootfs, capabilities dropped, no-new-privileges")
+          PY
+          for service in api dashboard decision-service nad-processor outbox-worker; do
+            docker compose -p "$PROJECT" exec -T "$service" python -c 'import os; assert os.getuid() == 10001, os.getuid()'
+          done
+          for service in api dashboard outbox-worker; do
+            docker compose -p "$PROJECT" exec -T "$service" python -c 'import tempfile; p=tempfile.NamedTemporaryFile(dir="/app/data",delete=True); p.write(b"permission-check"); p.flush(); p.close(); print("persistent data write permission passed")'
+          done
           docker compose -p "$PROJECT" exec -T dashboard python - <<'PY'
           import re
           from fastapi.testclient import TestClient
@@ -264,12 +296,12 @@ jobs:
           docker compose -p "$PROJECT" exec -T dashboard python -c "import os; assert 'CYBERGUARDIAN_API_KEY' not in os.environ and 'CG_NAD_API_KEY' not in os.environ"
           docker compose -p "$PROJECT" exec -T nad-processor python -c "import os; assert 'CYBERGUARDIAN_API_KEY' not in os.environ and 'CG_DASHBOARD_API_KEY' not in os.environ"
           docker compose -p "$PROJECT" ps
-          docker compose -p "$PROJECT" exec -T api python - <<'PY' > "$DATA_DIR/compose-agent-credential.json"
+          docker compose -p "$PROJECT" exec -T api python - <<'PY' > "$CREDENTIAL_FILE"
           import json
           import agent_credentials
           print(json.dumps(agent_credentials.get_agent_credential("compose-host")))
           PY
-          chmod 600 "$DATA_DIR/compose-agent-credential.json"
+          chmod 600 "$CREDENTIAL_FILE"
           docker compose -p "$PROJECT" exec -T api python - <<'PY'
           import main
           result = main._mod.queue_agent_command(
@@ -290,7 +322,7 @@ jobs:
           assert row["status"] == "queued", dict(row)
           print("R4 safe command persisted:", dict(row))
           PY
-          CG_AGENT_TEST_CREDENTIAL_FILE="$DATA_DIR/compose-agent-credential.json" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
+          CG_AGENT_TEST_CREDENTIAL_FILE="$CREDENTIAL_FILE" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
   containment-integration:
     runs-on: ubuntu-latest
