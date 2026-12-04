@@ -59,6 +59,35 @@ else
   fail=$((fail+1))
 fi
 
+if python3 - "$DATA_DIR" <<'PY'
+import sqlite3
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+root = Path(sys.argv[1])
+databases = [
+    path for path in root.rglob("*")
+    if path.is_file() and path.suffix.lower() in {".db", ".sqlite", ".sqlite3"}
+]
+if not databases:
+    raise SystemExit(1)
+for path in databases:
+    uri = "file:" + quote(str(path.resolve())) + "?mode=ro"
+    with sqlite3.connect(uri, uri=True, timeout=5) as conn:
+        row = conn.execute("PRAGMA integrity_check").fetchone()
+    if not row or row[0] != "ok":
+        raise SystemExit(1)
+PY
+then
+  echo "  [OK] SQLite database integrity"
+  ok=$((ok+1))
+else
+  echo "  [FAIL] SQLite database integrity"
+  failures+=("SQLite database integrity")
+  fail=$((fail+1))
+fi
+
 if CG_DATA_DIR="$DATA_DIR" python3 "$ROOT/scripts/verify_audit_ledger.py" >/dev/null 2>&1; then
   echo "  [OK] audit ledger integrity"
   ok=$((ok+1))
