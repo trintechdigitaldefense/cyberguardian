@@ -101,10 +101,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"source must be an existing real directory: {source}")
     source = source.resolve()
     destination = Path(args.destination).expanduser()
-    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if destination.is_symlink():
+        parser.error("backup destination must not be a symbolic link")
     destination = destination.resolve()
     if destination == source or source in destination.parents:
         parser.error("backup destination must be outside the source data directory")
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
     if stat.S_IMODE(destination.stat().st_mode) & 0o077:
         parser.error("backup destination permissions must be private (0700 or stricter)")
 
