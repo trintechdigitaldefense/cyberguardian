@@ -374,8 +374,8 @@ jobs:
         with:
           name: cyberguardian-hash-locks-py${{ matrix.python-version }}
           path: |
-            requirements-py${{ matrix.python-version }}.lock
-            requirements-dev-py${{ matrix.python-version }}.lock
+            requirements-py*.lock
+            requirements-dev-py*.lock
             control-plane/api/requirements.lock
             control-plane/decision-service/requirements.lock
             control-plane/nad-processor/requirements.lock
