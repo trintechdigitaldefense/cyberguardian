@@ -130,9 +130,17 @@ def main(argv: list[str] | None = None) -> int:
 
         databases = verify_databases(data_root)
         ledger = data_root / "audit_ledger.jsonl"
-        ledger_status = verify_ledger(ledger) if ledger.exists() else {"valid": True, "records": 0}
+        ledger_status = verify_ledger(ledger) if ledger.exists() else {
+            "valid": True, "records": 0, "head": "0" * 64
+        }
+        expected_ledger = manifest.get("audit_ledger", {})
         if not ledger_status.get("valid"):
             raise RuntimeError("restored audit ledger failed integrity verification")
+        if (
+            int(ledger_status.get("records", -1)) != int(expected_ledger.get("records", -2))
+            or ledger_status.get("head") != expected_ledger.get("head")
+        ):
+            raise RuntimeError("restored audit ledger head or record count differs from manifest")
         if databases != manifest.get("sqlite_integrity", {}):
             raise RuntimeError("restored SQLite database set differs from manifest")
 
