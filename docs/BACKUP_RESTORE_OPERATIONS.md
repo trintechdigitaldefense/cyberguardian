@@ -21,6 +21,7 @@ Confirm no CyberGuardian service or worker is running. Then create the backup:
 
 ```bash
 CG_DATA_DIR=/var/lib/cyberguardian \
+CG_COMPOSE_PROJECT=cyberguardian \
 CG_BACKUP_SERVICES_STOPPED=YES \
   ./scripts/backup_db.sh /mnt/encrypted-offhost-backups
 ```
