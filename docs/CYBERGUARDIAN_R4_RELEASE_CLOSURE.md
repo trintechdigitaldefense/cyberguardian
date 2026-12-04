@@ -23,6 +23,7 @@ Merge order is #22, then #23, then #24, then #26, then #25. After each merge, re
 | Docker runtime hardening | Exact-head CI verifies non-root UID, read-only rootfs, dropped capabilities, no-new-privileges and writable data mount | Implemented; CI passed on PR #23 |
 | Dependency and image supply chain | pip-audit clean, Trivy HIGH/CRITICAL scan clean, Python and image SBOM artifacts retained, Dependabot enabled | Implemented; final Trivy run pending |
 | Transitive dependency reproducibility | Resolver-complete hash-locked dependency files used by every Docker build and CI job | PR #26 in progress; exact lock verification pending |
+| Immutable base image | Multi-architecture Python base manifest digest pinned and updated through reviewed dependency automation | Digest capture/pinning pending |
 | Backup creation | Full offline data archive, SQLite integrity, audit-ledger head, manifest and archive hash | Synthetic implementation/tests pending CI |
 | Independent backup custody | Encrypted off-host destination under separate administrative control, retention/access evidence, and measured RPO/RTO | Outstanding |
 | Restore | Restore to a new disposable Linux data path, file hash verification, SQLite integrity, audit head and runtime UID/GID | Synthetic implementation/tests pending CI; independent-host drill outstanding |
