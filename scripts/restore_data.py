@@ -162,7 +162,9 @@ def main(argv: list[str] | None = None) -> int:
             "destination": str(destination),
             "files": len(expected),
             "sqlite_databases": databases,
-            "audit_records": ledger_status["records"],\n            "runtime_uid": args.runtime_uid,\n            "runtime_gid": args.runtime_gid,
+            "audit_records": ledger_status["records"],
+            "runtime_uid": args.runtime_uid,
+            "runtime_gid": args.runtime_gid,
         }, sort_keys=True))
         return 0
     except (OSError, ValueError, KeyError, json.JSONDecodeError, RuntimeError, sqlite3.Error, tarfile.TarError) as exc:
