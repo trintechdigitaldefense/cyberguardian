@@ -39,7 +39,7 @@ def _verify_assembled_gateway() -> None:
     except OSError as exc:
         raise RuntimeError("canonical gateway checksum file is unavailable") from exc
     match = re.search(
-        r"^([0-9a-fA-F]{64})\\s+main_full\\.py\\s*$",
+        r"^([0-9a-fA-F]{64})\s+main_full\.py\s*$",
         checksum_text,
         re.MULTILINE,
     )
@@ -50,7 +50,7 @@ def _verify_assembled_gateway() -> None:
     actual = hashlib.sha256(_FULL.read_bytes()).hexdigest()
     if not hmac.compare_digest(actual, match.group(1).lower()):
         raise RuntimeError("canonical gateway SHA-256 verification failed")
-    size_match = re.search(r"^#\\s*size\\s+(\\d+)\\s*$", checksum_text, re.MULTILINE)
+    size_match = re.search(r"^#\s*size\s+(\d+)\s*$", checksum_text, re.MULTILINE)
     if size_match and _FULL.stat().st_size != int(size_match.group(1)):
         raise RuntimeError("canonical gateway size verification failed")
 
