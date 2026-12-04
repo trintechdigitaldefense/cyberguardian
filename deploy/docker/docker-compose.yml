@@ -6,6 +6,12 @@ services:
     environment:
       CG_PRODUCTION: ${CG_PRODUCTION:-1}
       DECISION_SERVICE_API_KEY: ${DECISION_SERVICE_API_KEY:?set DECISION_SERVICE_API_KEY in the deployment environment}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks: [cg-backend]
   api:
     build: ../../control-plane/api
@@ -24,7 +30,15 @@ services:
       CG_AGENT_STALE_AFTER_SECONDS: ${CG_AGENT_STALE_AFTER_SECONDS:-180}
     volumes:
       - ${CG_DATA_HOST_DIR:-../../data}:/app/data
-    depends_on: [decision-service]
+    depends_on:
+      decision-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks: [cg-backend]
   nad-processor:
     build: ../../control-plane/nad-processor
@@ -32,7 +46,15 @@ services:
       API_URL: http://api:8080
       CG_PRODUCTION: ${CG_PRODUCTION:-1}
       CG_NAD_API_KEY: ${CG_NAD_API_KEY:?set CG_NAD_API_KEY (unique 32+ random bytes)}
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks: [cg-backend]
   outbox-worker:
     build: ../../control-plane/api
@@ -63,7 +85,9 @@ services:
       CG_DATA_DIR: /app/data
     volumes:
       - ${CG_DATA_HOST_DIR:-../../data}:/app/data
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "outbox_worker.py", "--database", "/app/data/cyberguardian.db", "--ledger", "/app/data/audit_ledger.jsonl", "--heartbeat-file", "/app/data/outbox-worker.heartbeat", "--health-stale-seconds", "90", "--health-once"]
@@ -85,7 +109,15 @@ services:
       CG_TRUSTED_PROXY_IPS: ${CG_TRUSTED_PROXY_IPS:-}
     volumes:
       - ${CG_DATA_HOST_DIR:-../../data}:/app/data
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks: [cg-backend]
 
 networks:
