@@ -26,7 +26,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _validate_url(url: str) -> None:
     parsed = urlparse(url)
-    if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("webhook URL is malformed or contains user information")
     if parsed.scheme == "https":
         return
