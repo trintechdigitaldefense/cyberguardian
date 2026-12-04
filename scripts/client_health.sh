@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${CG_DATA_DIR:-$ROOT/data}"
+if [[ "$DATA_DIR" != /* ]]; then DATA_DIR="$ROOT/$DATA_DIR"; fi
 ok=0
 fail=0
 failures=()
@@ -25,7 +26,7 @@ check() {
 echo "============================================"
 echo " CyberGuardian Client Pilot Health Check"
 echo "============================================"
-if [[ -f "$DATA_DIR/credentials.json" ]]; then
+if [[ -f "$DATA_DIR/credentials.json" && -r "$DATA_DIR/credentials.json" ]]; then
   echo "  [OK] credentials file present"
   ok=$((ok+1))
 else
