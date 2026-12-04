@@ -93,42 +93,7 @@ The API gateway rejects production startup when the five values are weak, missin
 
 ## 6. Persistent data backup and restore
 
-The Compose data volume contains the credential store, dashboard session database, gateway database, gate configuration and operator assertion replay database. Back up the entire data directory, not just one SQLite file.
-
-For a consistent live SQLite backup, use Python's SQLite backup API:
-
-```bash
-export CG_DATA_DIR=/path/to/persistent/cyberguardian-data
-export BACKUP_DIR=/path/to/encrypted-backups/cyberguardian-$(date +%Y%m%d-%H%M%S)
-mkdir -m 700 -p "$BACKUP_DIR"
-python3 - <<'PY'
-import os
-import shutil
-import sqlite3
-from pathlib import Path
-
-source = Path(os.environ["CG_DATA_DIR"])
-target = Path(os.environ["BACKUP_DIR"])
-for src_path in source.rglob("*"):
-    if not src_path.is_file():
-        continue
-    relative = src_path.relative_to(source)
-    dst_path = target / relative
-    dst_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if src_path.suffix in {".sqlite3", ".db"}:
-        src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True)
-        dst = sqlite3.connect(dst_path)
-        with dst:
-            src.backup(dst)
-        dst.close()
-        src.close()
-    else:
-        shutil.copy2(src_path, dst_path)
-    dst_path.chmod(0o600)
-PY
-```
-
-Encrypt and store backups in an access-controlled location. Restore only while the application services are stopped; restore the complete set together, then verify file ownership and restrictive permissions before restarting. Retain the replay-nonce database during restore. If it cannot be restored, keep the gateway offline for at least 65 seconds before accepting dashboard assertions so any previously issued 60-second assertion has expired.
+Use the complete offline data backup and verified restore procedure in [BACKUP_RESTORE_OPERATIONS.md](BACKUP_RESTORE_OPERATIONS.md). The legacy single-database copy fallback is disabled. Stop all services and workers before creating a full backup, use independently administered encrypted storage, and restore only to a new path. CI tests cover synthetic backup/restore integrity; real off-host custody and recovery drills remain outstanding.
 
 ## 7. Audit ledger integrity and export
 

@@ -1,0 +1,35 @@
+[Unit]
+Description=CyberGuardian client health and alert check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=10001
+Group=10001
+WorkingDirectory=/opt/cyberguardian
+EnvironmentFile=-/etc/cyberguardian/monitoring.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/cyberguardian/scripts/client_health.sh
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/cyberguardian
+ReadWritePaths=/var/lib/cyberguardian
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
