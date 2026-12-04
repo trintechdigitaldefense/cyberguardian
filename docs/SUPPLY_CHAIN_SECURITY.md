@@ -9,7 +9,7 @@
 
 ## Current dependency model and remaining work
 
-Runtime requirement files pin direct dependencies to exact versions. They do not yet provide a complete transitive hash-locked install. A future lockfile change must generate and commit resolver-complete lockfiles with artifact hashes, install using hash-checking mode, and pass the full Python and Docker matrix before replacing the current requirements installation.
+Runtime requirement files pin direct dependencies to exact versions. The initial audit found 36 advisory entries across four outdated packages (python-dotenv, Jinja2, python-multipart and Starlette). FastAPI/Starlette and those packages were upgraded to patched versions while preserving the Python 3.10 test target. The exact-head audit must be rerun to confirm the full resolved dependency tree is clear. They do not yet provide a complete transitive hash-locked install. A future lockfile change must generate and commit resolver-complete lockfiles with artifact hashes, install using hash-checking mode, and pass the full Python and Docker matrix before replacing the current requirements installation.
 
 Base images currently use the maintained `python:3.12-slim` tag with `docker build --pull`; Dependabot and Trivy provide update and vulnerability signals. Immutable digest pinning remains a separate reviewed change so the exact multi-architecture digest can be verified and refreshed through an explicit update process.
 
