@@ -18,7 +18,7 @@ import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,40 @@ def inspect_databases(source: Path) -> dict[str, str]:
             raise RuntimeError(f"SQLite integrity check failed for {path.name}: {result}")
         results[path.relative_to(source).as_posix()] = result
     return results
+
+
+def verify_archive_contents(archive_path: Path, expected_files: list[dict]) -> None:
+    expected = {item["path"]: item for item in expected_files}
+    observed = {}
+    with tarfile.open(archive_path, "r:gz") as archive:
+        for member in archive.getmembers():
+            name = PurePosixPath(member.name)
+            if name.is_absolute() or not name.parts or any(part in {"", ".", ".."} for part in name.parts):
+                raise RuntimeError(f"unsafe path in generated archive: {member.name}")
+            if name.parts[0] != "data":
+                raise RuntimeError(f"unexpected root in generated archive: {member.name}")
+            if member.isdir():
+                continue
+            if not member.isfile():
+                raise RuntimeError(f"special file in generated archive: {member.name}")
+            relative = PurePosixPath(*name.parts[1:]).as_posix()
+            source = archive.extractfile(member)
+            if not relative or source is None:
+                raise RuntimeError(f"cannot read generated archive member: {member.name}")
+            digest = hashlib.sha256()
+            size = 0
+            with source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    size += len(chunk)
+            record = expected.get(relative)
+            if record is None or size != int(record["size"]) or digest.hexdigest() != record["sha256"]:
+                raise RuntimeError(f"generated archive content differs from source manifest: {relative}")
+            if relative in observed:
+                raise RuntimeError(f"duplicate file in generated archive: {relative}")
+            observed[relative] = True
+    if set(observed) != set(expected):
+        raise RuntimeError("generated archive file list differs from source manifest")
 
 
 def list_source_files(source: Path) -> list[dict]:
@@ -134,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
             with tarfile.open(temporary, "w:gz", compresslevel=6) as archive:
                 archive.add(source, arcname="data", recursive=True)
             os.chmod(temporary, 0o600)
+            verify_archive_contents(temporary, files)
             os.replace(temporary, archive_path)
         finally:
             temporary.unlink(missing_ok=True)
