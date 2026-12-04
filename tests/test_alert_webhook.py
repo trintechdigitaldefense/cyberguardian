@@ -122,3 +122,24 @@ def test_plain_http_webhook_is_rejected_without_test_override(tmp_path: Path) ->
         assert not (tmp_path / "state.json").exists()
     finally:
         receiver.close()
+
+
+def test_delivery_test_does_not_change_monitor_state(tmp_path: Path) -> None:
+    receiver = Receiver()
+    try:
+        state = tmp_path / "monitoring-state.json"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--test", "--webhook-url", receiver.url,
+             "--now", "1000"],
+            cwd=ROOT,
+            env={**os.environ, "CG_ALERT_ALLOW_HTTP_TEST": "1"},
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["event"] == "cyberguardian.health.test"
+        assert receiver.events[0]["payload"]["status"] == "test"
+        assert not state.exists()
+    finally:
+        receiver.close()
