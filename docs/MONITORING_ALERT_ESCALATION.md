@@ -31,7 +31,7 @@ CG_ALERT_WEBHOOK_TOKEN=replace-with-a-random-secret
 CG_REQUIRE_ALERT_WEBHOOK=1
 ```
 
-Before pilot use, send a harmless delivery test with the configured URL and token: `CG_ALERT_WEBHOOK_URL=https://alerts.example.invalid/cyberguardian CG_ALERT_WEBHOOK_TOKEN=... python3 scripts/alert_webhook.py --test`. This sends a test event and does not modify alert state. The webhook receiver must accept JSON POST requests and return a 2xx status. The Authorization header is `Bearer <token>` when a token is configured. The payload contains event type, severity, host, timestamp, duration and failure labels; it does not include credentials, tenant records or audit payloads. Redirects are rejected. Production requires HTTPS; plain HTTP is permitted only by an explicit loopback-only test override.
+At commissioning and at least weekly thereafter, send a harmless delivery test with the configured URL and token: `CG_ALERT_WEBHOOK_URL=https://alerts.example.invalid/cyberguardian CG_ALERT_WEBHOOK_TOKEN=... python3 scripts/alert_webhook.py --test`. This sends a test event and does not modify alert state. The webhook receiver must accept JSON POST requests and return a 2xx status. The Authorization header is `Bearer <token>` when a token is configured. The payload contains event type, severity, host, timestamp, duration and failure labels; it does not include credentials, tenant records or audit payloads. Redirects are rejected. Production requires HTTPS; plain HTTP is permitted only by an explicit loopback-only test override.
 
 ## Escalation policy
 
