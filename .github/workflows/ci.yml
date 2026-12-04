@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main, "r2-*", "r4-*"]
 
+concurrency:
+  group: cyberguardian-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   python:
     runs-on: ubuntu-latest
