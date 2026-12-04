@@ -376,7 +376,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan dashboard image for HIGH and CRITICAL vulnerabilities
@@ -386,7 +385,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan decision service image for HIGH and CRITICAL vulnerabilities
@@ -396,7 +394,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan NAD processor image for HIGH and CRITICAL vulnerabilities
@@ -406,7 +403,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Generate API image SBOM
