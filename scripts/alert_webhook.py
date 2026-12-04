@@ -184,8 +184,10 @@ def handle_alert(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--state-file", required=True)
-    parser.add_argument("--status", choices=("healthy", "unhealthy"), required=True)
+    parser.add_argument("--state-file")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--status", choices=("healthy", "unhealthy"))
+    mode.add_argument("--test", action="store_true", help="Send a harmless delivery-test event without changing monitor state")
     parser.add_argument("--failure", action="append", default=[])
     parser.add_argument("--webhook-url", default=os.environ.get("CG_ALERT_WEBHOOK_URL"))
     parser.add_argument("--now", type=float, default=None, help=argparse.SUPPRESS)
@@ -193,14 +195,29 @@ def main(argv: list[str] | None = None) -> int:
     if not args.webhook_url:
         parser.error("CG_ALERT_WEBHOOK_URL or --webhook-url is required")
     try:
-        result = handle_alert(
-            state_path=Path(args.state_file).expanduser(),
-            webhook_url=args.webhook_url,
-            token=os.environ.get("CG_ALERT_WEBHOOK_TOKEN"),
-            status=args.status,
-            failures=args.failure,
-            now=args.now,
-        )
+        if args.test:
+            timestamp = time.time() if args.now is None else float(args.now)
+            payload = {
+                "event": "cyberguardian.health.test",
+                "status": "test",
+                "severity": "info",
+                "host": socket.gethostname(),
+                "timestamp_utc": datetime.fromtimestamp(timestamp, timezone.utc).isoformat(),
+                "message": "CyberGuardian alert-delivery test. No incident is being reported.",
+            }
+            _send(args.webhook_url, os.environ.get("CG_ALERT_WEBHOOK_TOKEN"), payload)
+            result = {"sent": True, "event": payload["event"]}
+        else:
+            if not args.state_file:
+                parser.error("--state-file is required with --status")
+            result = handle_alert(
+                state_path=Path(args.state_file).expanduser(),
+                webhook_url=args.webhook_url,
+                token=os.environ.get("CG_ALERT_WEBHOOK_TOKEN"),
+                status=args.status,
+                failures=args.failure,
+                now=args.now,
+            )
         print(json.dumps(result, sort_keys=True))
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
