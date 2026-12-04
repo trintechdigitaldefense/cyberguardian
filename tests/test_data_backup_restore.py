@@ -136,3 +136,49 @@ def test_restore_rejects_tampered_archive(tmp_path: Path) -> None:
     )
     assert restored.returncode != 0
     assert "SHA-256" in restored.stderr
+
+
+def test_restore_rejects_archive_path_traversal(tmp_path: Path) -> None:
+    import hashlib
+    import io
+    import tarfile
+
+    archive = tmp_path / "malicious.tar.gz"
+    payload = b"outside-data"
+    with tarfile.open(archive, "w:gz") as tar:
+        root = tarfile.TarInfo("data")
+        root.type = tarfile.DIRTYPE
+        root.mode = 0o700
+        tar.addfile(root)
+        member = tarfile.TarInfo("data/../../escape.txt")
+        member.size = len(payload)
+        member.mode = 0o600
+        tar.addfile(member, io.BytesIO(payload))
+    manifest = Path(str(archive) + ".manifest.json")
+    manifest.write_text(json.dumps({
+        "format": "cyberguardian-data-backup-v1",
+        "archive": archive.name,
+        "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "file_count": 1,
+        "files": [{
+            "path": "../escape.txt",
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "mode": 0o600,
+        }],
+        "sqlite_integrity": {},
+        "audit_ledger": {"valid": True, "records": 0, "head": "0" * 64},
+    }), encoding="utf-8")
+    destination = tmp_path / "restore-target"
+    result = run_script(
+        RESTORE,
+        "--archive", str(archive),
+        "--manifest", str(manifest),
+        "--destination", str(destination),
+        "--runtime-uid", str(os.getuid()),
+        "--runtime-gid", str(os.getgid()),
+    )
+    assert result.returncode != 0
+    assert "unsafe archive path" in result.stderr
+    assert not (tmp_path / "escape.txt").exists()
+    assert not destination.exists()
