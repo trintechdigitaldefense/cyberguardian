@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DB="$ROOT/data/cyberguardian.db"
-OUT="$ROOT/data/backups"
-mkdir -p "$OUT"
-if [ ! -f "$DB" ]; then
-  echo "No database yet at $DB"
-  exit 0
+if [[ "${CG_BACKUP_SERVICES_STOPPED:-}" != "YES" ]]; then
+  echo "Refusing backup: stop every CyberGuardian API, dashboard, decision, NAD and outbox service first." >&2
+  echo "After verifying the services are stopped, set CG_BACKUP_SERVICES_STOPPED=YES." >&2
+  exit 2
 fi
-STAMP=$(date +%Y%m%d-%H%M%S)
-if command -v sqlite3 >/dev/null 2>&1; then
-  sqlite3 "$DB" ".backup '$OUT/cyberguardian-$STAMP.db'"
-else
-  cp -a "$DB" "$OUT/cyberguardian-$STAMP.db"
+if [[ $# -ne 1 ]]; then
+  echo "Usage: CG_BACKUP_SERVICES_STOPPED=YES $0 /path/to/private/off-host-backups" >&2
+  exit 2
 fi
-ls -1t "$OUT"/cyberguardian-*.db 2>/dev/null | tail -n +15 | xargs -r rm -f
-echo "Backup: $OUT/cyberguardian-$STAMP.db"
+exec python3 "$ROOT/scripts/backup_data.py" \
+  --source "${CG_DATA_DIR:-$ROOT/data}" \
+  --destination "$1" \
+  --services-stopped
