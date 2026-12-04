@@ -37,3 +37,8 @@
 ## Honesty clause
 
 CyberGuardian improves visibility and response discipline on covered Linux assets. Residual risk remains with the client’s broader controls.
+
+
+## Mandatory operational drill gates
+
+The current pilot success criteria are necessary but not sufficient for client deployment. Before enabling CyberGuardian for a client response workflow, complete the dated drill matrix in [OPERATIONAL_DRILL_GATES.md](OPERATIONAL_DRILL_GATES.md). Required evidence includes process crash, host power loss, agent reconnect, storage failure, two devices/two tenants, audit backup and restore, rollback, and confirmation that disruptive actions remain human-gated. Do not mark these drills passed from unit tests alone.
