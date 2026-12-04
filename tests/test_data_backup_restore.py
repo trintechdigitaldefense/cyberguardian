@@ -68,12 +68,16 @@ def test_offline_backup_and_restore_round_trip(tmp_path: Path) -> None:
         "--archive", str(archive),
         "--manifest", str(manifest),
         "--destination", str(destination),
+        "--runtime-uid", str(os.getuid()),
+        "--runtime-gid", str(os.getgid()),
     )
     assert restored.returncode == 0, restored.stderr
     restored_result = json.loads(restored.stdout)
     assert restored_result["status"] == "restore_verified"
     assert (destination / "credentials.json").read_text(encoding="utf-8") == '{"synthetic": true}\n'
     assert (destination / "credentials.json").stat().st_mode & 0o077 == 0
+    assert (destination / "credentials.json").stat().st_uid == os.getuid()
+    assert (destination / "credentials.json").stat().st_gid == os.getgid()
     with sqlite3.connect(destination / "cyberguardian.db") as conn:
         assert conn.execute("SELECT value FROM synthetic_events").fetchone()[0] == "backup-test"
 
