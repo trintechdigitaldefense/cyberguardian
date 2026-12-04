@@ -369,7 +369,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-api:scan
-          version: 0.70.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -379,7 +379,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-dashboard:scan
-          version: 0.70.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -389,7 +389,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-decision-service:scan
-          version: 0.70.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -399,7 +399,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-nad-processor:scan
-          version: 0.70.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -409,7 +409,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-api:scan
-          version: 0.70.0
+          version: v0.77.0
           format: cyclonedx
           output: cyberguardian-api-sbom.cdx.json
           exit-code: "0"
@@ -417,7 +417,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-dashboard:scan
-          version: 0.70.0
+          version: v0.77.0
           format: cyclonedx
           output: cyberguardian-dashboard-sbom.cdx.json
           exit-code: "0"
@@ -425,7 +425,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-decision-service:scan
-          version: 0.70.0
+          version: v0.77.0
           format: cyclonedx
           output: cyberguardian-decision-service-sbom.cdx.json
           exit-code: "0"
@@ -433,7 +433,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cyberguardian-nad-processor:scan
-          version: 0.70.0
+          version: v0.77.0
           format: cyclonedx
           output: cyberguardian-nad-processor-sbom.cdx.json
           exit-code: "0"
