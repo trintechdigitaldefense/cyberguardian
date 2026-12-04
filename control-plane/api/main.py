@@ -32,7 +32,41 @@ _ROOT = Path(__file__).resolve().parent
 _FULL = _ROOT / "main_full.py"
 
 
+def _verify_assembled_gateway() -> None:
+    checksum_file = _ROOT / "GATEWAY_SHA256.txt"
+    try:
+        checksum_text = checksum_file.read_text(encoding="ascii")
+    except OSError as exc:
+        raise RuntimeError("canonical gateway checksum file is unavailable") from exc
+    match = re.search(
+        r"^([0-9a-fA-F]{64})\\s+main_full\\.py\\s*$",
+        checksum_text,
+        re.MULTILINE,
+    )
+    if not match:
+        raise RuntimeError("canonical gateway checksum entry is invalid")
+    if not _FULL.is_file() or _FULL.stat().st_size < 20_000:
+        raise RuntimeError("canonical gateway is missing or has an unexpected size")
+    actual = hashlib.sha256(_FULL.read_bytes()).hexdigest()
+    if not hmac.compare_digest(actual, match.group(1).lower()):
+        raise RuntimeError("canonical gateway SHA-256 verification failed")
+    size_match = re.search(r"^#\\s*size\\s+(\\d+)\\s*$", checksum_text, re.MULTILINE)
+    if size_match and _FULL.stat().st_size != int(size_match.group(1)):
+        raise RuntimeError("canonical gateway size verification failed")
+
+
 def _ensure() -> Path:
+    production = os.getenv("CG_PRODUCTION", "0").strip().lower() in {"1", "true", "yes", "on"}
+    if _FULL.is_file():
+        try:
+            _verify_assembled_gateway()
+            return _FULL
+        except (OSError, RuntimeError):
+            if production:
+                raise
+    elif production:
+        raise RuntimeError("canonical gateway must be assembled during the image build, not at production startup")
+
     assembler = _ROOT / "assemble_main.py"
     result = subprocess.run(
         [sys.executable, str(assembler)],
@@ -43,8 +77,7 @@ def _ensure() -> Path:
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr or result.stdout or "gateway assembly failed")
-    if not _FULL.is_file() or _FULL.stat().st_size < 20_000:
-        raise RuntimeError("assembled gateway missing or unexpected size")
+    _verify_assembled_gateway()
     return _FULL
 
 
