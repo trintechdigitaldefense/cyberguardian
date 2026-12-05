@@ -26,7 +26,7 @@ References:
 
 Direct Python dependencies are pinned, but complete transitive hash-locked installation is handled separately in PR #26. Until that PR is merged and its exact-head CI passes, do not claim the dependency install is fully reproducible.
 
-CI records the multi-architecture Ubuntu base manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
+All four Dockerfiles pin the multi-architecture Ubuntu 24.04 manifest digest recorded in `BASE_IMAGE_DIGEST.txt`. CI verifies that the current Ubuntu 24.04 tag still resolves to that digest and that every Dockerfile uses the same pinned reference. When Ubuntu publishes a new base image, maintainers must review the updated digest, update the digest file and all four Dockerfiles together, then rerun the full scan.
 
 ## Release rule
 
