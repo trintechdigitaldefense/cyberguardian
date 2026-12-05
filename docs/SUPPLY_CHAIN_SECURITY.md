@@ -9,13 +9,20 @@
 
 ## Findings and remediation
 
-The initial Python audit found 36 advisory entries across outdated python-dotenv, Jinja2, python-multipart and Starlette pins. Those direct dependencies and the compatible FastAPI release were upgraded. The first container scan found a HIGH Debian libzstd1 advisory. All four Dockerfiles explicitly upgrade the package, and CI asserts the installed version before scanning.
+The initial Python audit found 36 advisory entries across outdated python-dotenv, Jinja2, python-multipart and Starlette pins. Those direct dependencies and the compatible FastAPI release were upgraded.
+
+The first container scan found a HIGH Debian libzstd1 advisory and 47 HIGH findings associated with the Debian 13 util-linux package set. Debian's security tracker marks the relevant util-linux issues as fixed/not affected in Bookworm but vulnerable in Trixie, and lists the Bookworm libzstd security fix. The production Dockerfiles therefore use the maintained `python:3.12-slim-bookworm` base and explicitly upgrade libzstd1 and util-linux packages. CI asserts the installed package versions before Trivy scanning.
+
+References:
+- [Debian CVE-2026-76642 tracker](https://security-tracker.debian.org/tracker/CVE-2026-76642)
+- [Debian CVE-2026-78408 tracker](https://security-tracker.debian.org/tracker/CVE-2026-78408)
+- [Debian CVE-2026-124851 tracker](https://security-tracker.debian.org/tracker/CVE-2026-124851)
 
 ## Remaining work
 
 Direct Python dependencies are pinned, but complete transitive hash-locked installation is handled separately in PR #26. Until that PR is merged and its exact-head CI passes, do not claim the dependency install is fully reproducible.
 
-Production images use the maintained `python:3.12-slim` tag. CI records the multi-architecture manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
+CI records the multi-architecture manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
 
 ## Release rule
 
