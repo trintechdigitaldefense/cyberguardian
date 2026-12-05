@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   python:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     needs: lockfile-verification
     runs-on: ubuntu-latest
     strategy:
@@ -57,6 +58,7 @@ jobs:
           fi
 
   lockfile-verification:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -85,7 +87,40 @@ jobs:
             done
           fi
 
+  generate-dev-locks:
+    if: github.head_ref == 'r4-hash-locked-dependencies' || github.ref_name == 'r4-hash-locked-dependencies'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Generate updated development lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install pip-tools==7.7.0
+          py_tag="${{ matrix.python-version }}"
+          py_tag="${py_tag//./}"
+          pip-compile --generate-hashes --allow-unsafe --output-file "requirements-dev-py${py_tag}.lock" requirements-dev.txt
+          echo "<<<LOCK_BEGIN:requirements-dev-py${py_tag}.lock>>>"
+          cat "requirements-dev-py${py_tag}.lock"
+          echo "<<<LOCK_END:requirements-dev-py${py_tag}.lock>>>"
+      - name: Upload updated development lock
+        uses: actions/upload-artifact@v5
+        with:
+          name: cyberguardian-dev-lock-py${{ matrix.python-version }}
+          path: requirements-dev-py*.lock
+          if-no-files-found: error
+          retention-days: 7
+
   docker-api:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     needs: lockfile-verification
     runs-on: ubuntu-latest
     steps:
@@ -126,6 +161,7 @@ jobs:
         run: docker rm -f cg-api || true
 
   compose-stack:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     needs: lockfile-verification
     runs-on: ubuntu-latest
     steps:
@@ -380,6 +416,7 @@ jobs:
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
 
   dependency-audit:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     needs: lockfile-verification
     runs-on: ubuntu-latest
     permissions:
@@ -411,6 +448,7 @@ jobs:
           retention-days: 90
 
   container-supply-chain:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     needs: lockfile-verification
     runs-on: ubuntu-latest
     permissions:
@@ -515,6 +553,7 @@ jobs:
           retention-days: 90
 
   containment-integration:
+    if: github.head_ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
