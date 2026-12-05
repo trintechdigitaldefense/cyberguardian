@@ -367,13 +367,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(tr -d '\\r\\n' < BASE_IMAGE_DIGEST.txt)"
-          actual="$(docker buildx imagetools inspect ubuntu:24.04 | awk '/^Digest:/ {print $2; exit}')"
+          expected="$(tr -d '\r\n' < BASE_IMAGE_DIGEST.txt)"
+          actual="$(docker buildx imagetools inspect ubuntu:24.04 | awk '/^Digest:/ {digest=$2} END {print digest}')"
+          test -n "$actual"
           test "$actual" = "$expected"
           for dockerfile in control-plane/api/Dockerfile control-plane/decision-service/Dockerfile control-plane/nad-processor/Dockerfile dashboard/Dockerfile; do
             grep -Fq "FROM ubuntu:24.04@$expected" "$dockerfile"
           done
-          docker buildx imagetools inspect "ubuntu:24.04@$expected"
+          docker buildx imagetools inspect "ubuntu:24.04@$expected" >/dev/null
       - name: Build all production service images
         run: |
           docker build --pull -t cyberguardian-api:scan control-plane/api
