@@ -37,6 +37,7 @@ jobs:
         run: |
           sudo install -d /opt/cyberguardian/scripts
           sudo install -m 0644 scripts/client_health.sh /opt/cyberguardian/scripts/client_health.sh
+          sudo install -d -o 10001 -g 10001 /var/lib/cyberguardian
           systemd-analyze verify deploy/systemd/cyberguardian-health.service deploy/systemd/cyberguardian-health.timer
       - name: Compile application modules
         run: |
