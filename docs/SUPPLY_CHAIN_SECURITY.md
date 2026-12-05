@@ -20,7 +20,7 @@ Regeneration instructions are in `docs/DEPENDENCY_LOCKING.md`. Do not hand-edit 
 
 ## Base image policy and CVE remediation
 
-Production images use `ubuntu:24.04` and install Python 3.12 from the Ubuntu archive into an isolated virtual environment. Image builds apply available OS security updates. CI asserts the Ubuntu release, fixed util-linux and gzip package versions, and Python 3.12 runtime before Trivy scans.
+Production images use the multi-architecture `ubuntu:24.04` image pinned to the digest in `BASE_IMAGE_DIGEST.txt`. Python 3.12 is installed from the Ubuntu archive into an isolated virtual environment, and image builds apply available OS security updates. CI verifies that the current Ubuntu 24.04 tag still resolves to the recorded digest, that all four Dockerfiles use that exact reference, and that the installed util-linux/gzip versions meet the security minimums.
 
 Ubuntu's security tracker marks util-linux CVE-2026-53613 fixed in Ubuntu 24.04, gzip CVE-2026-41992 fixed in Ubuntu 24.04, and zlib CVE-2023-45853 not affected for the Ubuntu zlib package. The SQLite CVE-2025-7458 affected version range is not in the Ubuntu 24.04 release. The newer libzstd CVE-2026-124851 is marked "needs evaluation" by Ubuntu; it is not suppressed and remains subject to the exact-image Trivy scan.
 
@@ -31,7 +31,7 @@ References:
 - [Ubuntu SQLite CVE-2025-7458](https://ubuntu.com/security/CVE-2025-7458)
 - [Ubuntu libzstd CVE-2026-124851](https://ubuntu.com/security/CVE-2026-124851)
 
-CI records the multi-architecture Ubuntu base manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
+When Ubuntu publishes a new base image, maintainers must review the multi-architecture manifest digest, update `BASE_IMAGE_DIGEST.txt` and all four Dockerfiles together, then rerun the full scan. A moving tag is never used by the production Dockerfiles.
 
 ## Release rule
 
