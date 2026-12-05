@@ -1,18 +1,31 @@
 # Dependency and Container Supply-Chain Controls
 
-## CI controls
+## Enforced CI controls
 
-- `pip-audit` checks the pinned Python runtime dependency tree against published vulnerability advisories. HIGH/CRITICAL Python advisories fail the job unless the dependency is updated or a documented, time-limited exception is approved.
-- Trivy scans all four distinct production images for HIGH and CRITICAL OS and language-library vulnerabilities. Unfixed findings are reported but do not fail solely because no vendor fix exists; they still require triage and risk acceptance before release.
+- Runtime and test dependencies are installed from resolver-complete, per-Python-version lockfiles with SHA-256 artifact hashes. CI uses `pip install --require-hashes`; Docker images use service-specific hash locks.
+- A lock-freshness matrix regenerates each lock with the pinned pip-tools version and fails if the committed lock differs from its direct requirement input.
+- `pip-audit` audits the locked runtime and test dependency trees. HIGH/CRITICAL Python advisories fail CI.
+- Trivy scans all four production images for HIGH and CRITICAL OS and language-library vulnerabilities. Findings fail CI whether or not a vendor fix exists. Any exception requires a time-limited risk acceptance signed by the owner and an independent reviewer.
 - CycloneDX SBOMs are generated for the Python runtime environment and each production image and retained as GitHub Actions artifacts for 90 days.
-- Dependabot checks Python dependencies, Docker base-image tags and GitHub Actions weekly. Updates still require review and CI; automated updates are not auto-merged.
+- Dependabot checks Python dependencies, Docker base-image tags and GitHub Actions weekly. Updates require review and CI; automated updates are not auto-merged.
 
-## Current dependency model and remaining work
+## Lockfile map
 
-Runtime requirement files pin direct dependencies to exact versions. The initial audit found 36 advisory entries across four outdated packages (python-dotenv, Jinja2, python-multipart and Starlette). FastAPI/Starlette and those packages were upgraded to patched versions while preserving the Python 3.10 test target. The exact-head audit must be rerun to confirm the full resolved dependency tree is clear. They do not yet provide a complete transitive hash-locked install. A future lockfile change must generate and commit resolver-complete lockfiles with artifact hashes, install using hash-checking mode, and pass the full Python and Docker matrix before replacing the current requirements installation.
+- `requirements.txt` is the reviewed runtime dependency input.
+- `requirements-py310.lock`, `requirements-py311.lock`, and `requirements-py312.lock` lock the complete runtime tree for the supported Python test matrix.
+- `requirements-dev.txt` contains test-only dependencies; matching `requirements-dev-py*.lock` files include all transitive hashes.
+- Each production service directory contains a `requirements.lock` used by its Dockerfile.
 
-Base images currently use the maintained `python:3.12-slim` tag with `docker build --pull`; Dependabot and Trivy provide update and vulnerability signals. Immutable digest pinning remains a separate reviewed change so the exact multi-architecture digest can be verified and refreshed through an explicit update process.
+Regeneration instructions are in `docs/DEPENDENCY_LOCKING.md`. Do not hand-edit generated locks. A direct dependency update must include refreshed locks and a passing lock-freshness check.
 
-## Release interpretation
+## Base image policy
 
-An empty scanner report is evidence about the scanned dependency and image versions at that run's timestamp. It is not proof that the application is vulnerability-free. Retain the SBOMs, scanner database timestamp, exact image digests and CI run with the release evidence. Review new findings, transitive dependency changes, base-image changes and action updates before deployment.
+Production images use the maintained `python:3.12-slim` base. CI records the multi-architecture manifest digest, builds with `--pull`, asserts patched Debian package versions, and scans the resulting images. The immutable digest is not yet pinned in the Dockerfiles; that remains a release gate until the verified multi-architecture manifest digest is reviewed and adopted. Dependabot image updates must preserve the supported architectures.
+
+## Remediation history
+
+The initial Python audit found 36 advisory entries across outdated python-dotenv, Jinja2, python-multipart and Starlette pins. Those direct dependencies and the compatible FastAPI release were upgraded. The first container scan found a HIGH Debian libzstd1 advisory; all four Dockerfiles explicitly upgrade the package and CI asserts its installed version before Trivy scanning.
+
+## Release rule
+
+A green CI run is evidence for the exact commit only. It does not replace operational backup/restore evidence, physical drills, staffed monitoring, or supervised pilot acceptance.

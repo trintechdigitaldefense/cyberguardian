@@ -11,21 +11,23 @@ concurrency:
 
 jobs:
   python:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
+    needs: lockfile-verification
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r dashboard/requirements.txt -r control-plane/decision-service/requirements.txt pytest
+          py_tag="${{ matrix.python-version }}"
+          py_tag="${py_tag//./}"
+          python -m pip install --require-hashes -r "requirements-py${py_tag}.lock" -r "requirements-dev-py${py_tag}.lock"
       - name: Assemble and verify canonical gateway
         run: |
           python control-plane/api/assemble_main.py
@@ -38,11 +40,40 @@ jobs:
         run: |
           python -m py_compile control-plane/api/main.py control-plane/api/operator_context.py control-plane/api/service_auth.py control-plane/api/runtime_paths.py control-plane/api/agent_credentials.py control-plane/api/command_signing.py control-plane/api/agent_identity.py agents/linux-ebpf/agent.py agents/linux-ebpf/containment.py agents/linux-ebpf/offline_queue.py agents/linux-ebpf/command_crypto.py control-plane/decision-service/main.py control-plane/nad-processor/main.py dashboard/main.py dashboard/user_admin.py scripts/manage_dashboard_user.py dashboard/auth.py scripts/enroll_agent.py scripts/run_enrolled_agent.py scripts/export_audit_checkpoint_key.py scripts/weekly_client_pdf.py scripts/issue_archive.py scripts/test_r4_supervised_workflow.py control-plane/api/issue_memory.py control-plane/api/audit_ledger.py scripts/test_containment_namespace.py
 
+  lockfile-verification:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify Python hash-lock freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install pip-tools==7.7.0
+          py_tag="${{ matrix.python-version }}"
+          py_tag="${py_tag//./}"
+          pip-compile --generate-hashes --allow-unsafe --output-file "requirements-py${py_tag}.lock" requirements.txt
+          pip-compile --generate-hashes --allow-unsafe --output-file "requirements-dev-py${py_tag}.lock" requirements-dev.txt
+          git diff --exit-code -- "requirements-py${py_tag}.lock" "requirements-dev-py${py_tag}.lock"
+          if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
+            for spec in control-plane/api control-plane/decision-service control-plane/nad-processor dashboard; do
+              pip-compile --generate-hashes --allow-unsafe --output-file "$spec/requirements.lock" "$spec/requirements.txt"
+              git diff --exit-code -- "$spec/requirements.lock"
+            done
+          fi
+
   docker-api:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
+    needs: lockfile-verification
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build API image
         run: docker build --pull -t cyberguardian-api:ci control-plane/api
       - name: Start container smoke test
@@ -79,10 +110,10 @@ jobs:
         run: docker rm -f cg-api || true
 
   compose-stack:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
+    needs: lockfile-verification
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and boot isolated production-mode Compose stack
         shell: bash
         run: |
@@ -332,79 +363,31 @@ jobs:
           CG_AGENT_TEST_CREDENTIAL_FILE="$CREDENTIAL_FILE" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
 
-
-  generate-hash-locks:
-    if: github.head_ref == 'r4-hash-locked-dependencies' || github.ref_name == 'r4-hash-locked-dependencies'
+  dependency-audit:
+    needs: lockfile-verification
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
-          python-version: "${{ matrix.python-version }}"
-      - name: Generate resolver-complete hash locks
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install pip-tools==7.7.0
-          set -euo pipefail
-          py_version="${{ matrix.python-version }}"
-          py_tag="${py_version//./}"
-          pip-compile --generate-hashes --allow-unsafe --output-file "requirements-py${py_tag}.lock" requirements.txt
-          pip-compile --generate-hashes --allow-unsafe --output-file "requirements-dev-py${py_tag}.lock" requirements-dev.txt
-          if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
-            for spec in control-plane/api control-plane/decision-service control-plane/nad-processor dashboard; do
-              pip-compile --generate-hashes --allow-unsafe --output-file "$spec/requirements.lock" "$spec/requirements.txt"
-            done
-          fi
-          files=("requirements-py${py_tag}.lock" "requirements-dev-py${py_tag}.lock")
-          if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
-            files+=(control-plane/api/requirements.lock control-plane/decision-service/requirements.lock control-plane/nad-processor/requirements.lock dashboard/requirements.lock)
-          fi
-          for file in "${files[@]}"; do
-            echo "<<<LOCK_BEGIN:$file>>>"
-            cat "$file"
-            echo "<<<LOCK_END:$file>>>"
-          done
-      - name: Upload generated hash locks
-        uses: actions/upload-artifact@v5
-        with:
-          name: cyberguardian-hash-locks-py${{ matrix.python-version }}
-          path: |
-            requirements-py*.lock
-            requirements-dev-py*.lock
-            control-plane/api/requirements.lock
-            control-plane/decision-service/requirements.lock
-            control-plane/nad-processor/requirements.lock
-            dashboard/requirements.lock
-          if-no-files-found: error
-          retention-days: 7
-  dependency-audit:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
           python-version: "3.12"
       - name: Install runtime dependencies and audit tools
         run: |
           python -m venv .runtime-venv
           .runtime-venv/bin/python -m pip install --upgrade pip
-          .runtime-venv/bin/python -m pip install -r requirements.txt
+          .runtime-venv/bin/python -m pip install --require-hashes -r requirements-py312.lock
           python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.0
           .runtime-venv/bin/python -m pip check
-      - name: Audit pinned Python dependency tree
-        run: pip-audit --strict -r requirements.txt
+      - name: Audit hash-locked Python runtime dependencies
+        run: pip-audit --strict -r requirements-py312.lock
+      - name: Audit hash-locked Python test dependencies
+        run: pip-audit --strict -r requirements-dev-py312.lock
       - name: Generate CycloneDX Python runtime SBOM
         run: cyclonedx-py environment .runtime-venv --spec-version 1.6 --output-format JSON --output-file cyberguardian-python-sbom.cdx.json
       - name: Upload Python SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: cyberguardian-python-sbom
           path: cyberguardian-python-sbom.cdx.json
@@ -412,18 +395,32 @@ jobs:
           retention-days: 90
 
   container-supply-chain:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
+    needs: lockfile-verification
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - name: Record multi-architecture Python base manifest
+        run: docker buildx imagetools inspect python:3.12-slim
       - name: Build all production service images
         run: |
           docker build --pull -t cyberguardian-api:scan control-plane/api
           docker build --pull -t cyberguardian-dashboard:scan dashboard
           docker build --pull -t cyberguardian-decision-service:scan control-plane/decision-service
           docker build --pull -t cyberguardian-nad-processor:scan control-plane/nad-processor
+      - name: Assert patched Debian packages in all production images
+        run: |
+          for image in cyberguardian-api:scan cyberguardian-dashboard:scan cyberguardian-decision-service:scan cyberguardian-nad-processor:scan; do
+            for package in libzstd1 libssl3t64 openssl; do
+              version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' "$package")"
+              echo "$image $package $version"
+              case "$package" in
+                libzstd1) dpkg --compare-versions "$version" ge "1.5.7+dfsg-1+deb13u1" ;;
+                libssl3t64|openssl) dpkg --compare-versions "$version" ge "3.5.10-1~deb13u1" ;;
+              esac
+            done
+          done
       - name: Scan API image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -431,7 +428,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan dashboard image for HIGH and CRITICAL vulnerabilities
@@ -441,7 +437,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan decision service image for HIGH and CRITICAL vulnerabilities
@@ -451,7 +446,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Scan NAD processor image for HIGH and CRITICAL vulnerabilities
@@ -461,7 +455,6 @@ jobs:
           version: v0.77.0
           format: table
           exit-code: "1"
-          ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
       - name: Generate API image SBOM
@@ -497,7 +490,7 @@ jobs:
           output: cyberguardian-nad-processor-sbom.cdx.json
           exit-code: "0"
       - name: Upload container SBOMs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: cyberguardian-container-sboms
           path: cyberguardian-*-sbom.cdx.json
@@ -505,10 +498,9 @@ jobs:
           retention-days: 90
 
   containment-integration:
-    if: github.event.pull_request.head.ref != 'r4-hash-locked-dependencies' && github.ref_name != 'r4-hash-locked-dependencies'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install isolated firewall test tools
         run: |
           sudo apt-get update

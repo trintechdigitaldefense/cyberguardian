@@ -1,13 +1,13 @@
 FROM python:3.12-slim
 RUN apt-get update \
-    && apt-get install --no-install-recommends --only-upgrade -y openssl libssl3t64 openssl-provider-legacy \
+    && apt-get install --no-install-recommends --only-upgrade -y openssl libssl3t64 openssl-provider-legacy libzstd1 libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 cyberguardian \
     && useradd --system --uid 10001 --gid 10001 --home-dir /nonexistent \
        --no-create-home --shell /usr/sbin/nologin cyberguardian
 WORKDIR /app/control-plane/api
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY --chown=10001:10001 . .
 ENV CG_DATA_DIR=/app/data \
     PYTHONDONTWRITEBYTECODE=1 \
