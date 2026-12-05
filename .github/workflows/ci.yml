@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main, "r2-*", "r4-*"]
 
+concurrency:
+  group: cyberguardian-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -13,8 +17,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install project and test dependencies
@@ -36,7 +40,7 @@ jobs:
   docker-api:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build API image
         run: docker build --pull -t cyberguardian-api:ci control-plane/api
       - name: Start container smoke test
@@ -75,7 +79,7 @@ jobs:
   compose-stack:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and boot isolated production-mode Compose stack
         shell: bash
         run: |
@@ -324,10 +328,152 @@ jobs:
           PY
           CG_AGENT_TEST_CREDENTIAL_FILE="$CREDENTIAL_FILE" python3 "$ROOT/scripts/test_r4_supervised_workflow.py"
           python3 "$ROOT/scripts/verify_compose_outbox_health.py" --project "$PROJECT" --compose-file "$ROOT/deploy/docker/docker-compose.yml"
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies and audit tools
+        run: |
+          python -m venv .runtime-venv
+          .runtime-venv/bin/python -m pip install --upgrade pip
+          .runtime-venv/bin/python -m pip install -r requirements.txt
+          python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.0
+          .runtime-venv/bin/python -m pip check
+      - name: Audit pinned Python dependency tree
+        run: pip-audit --strict -r requirements.txt
+      - name: Generate CycloneDX Python runtime SBOM
+        run: cyclonedx-py environment .runtime-venv --spec-version 1.6 --output-format JSON --output-file cyberguardian-python-sbom.cdx.json
+      - name: Upload Python SBOM
+        uses: actions/upload-artifact@v5
+        with:
+          name: cyberguardian-python-sbom
+          path: cyberguardian-python-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+  container-supply-chain:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify pinned multi-architecture Ubuntu base manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(tr -d '\r\n' < BASE_IMAGE_DIGEST.txt)"
+          actual="$(docker buildx imagetools inspect ubuntu:24.04 | awk '/^Digest:/ {digest=$2} END {print digest}')"
+          test -n "$actual"
+          test "$actual" = "$expected"
+          for dockerfile in control-plane/api/Dockerfile control-plane/decision-service/Dockerfile control-plane/nad-processor/Dockerfile dashboard/Dockerfile; do
+            grep -Fq "FROM ubuntu:24.04@$expected" "$dockerfile"
+          done
+          docker buildx imagetools inspect "ubuntu:24.04@$expected" >/dev/null
+      - name: Build all production service images
+        run: |
+          docker build --pull -t cyberguardian-api:scan control-plane/api
+          docker build --pull -t cyberguardian-dashboard:scan dashboard
+          docker build --pull -t cyberguardian-decision-service:scan control-plane/decision-service
+          docker build --pull -t cyberguardian-nad-processor:scan control-plane/nad-processor
+      - name: Assert patched Debian packages in all production images
+        run: |
+          for image in cyberguardian-api:scan cyberguardian-dashboard:scan cyberguardian-decision-service:scan cyberguardian-nad-processor:scan; do
+            os_release="$(docker run --rm --entrypoint cat "$image" /etc/os-release)"
+            grep -q 'VERSION_ID="24.04"' <<< "$os_release"
+            util_version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' util-linux)"
+            gzip_version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' gzip)"
+            echo "$image util-linux $util_version"
+            echo "$image gzip $gzip_version"
+            dpkg --compare-versions "$util_version" ge "2.39.3-9ubuntu6.6"
+            dpkg --compare-versions "$gzip_version" ge "1.12-1ubuntu3.2"
+            docker run --rm --entrypoint python "$image" -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+          done
+      - name: Scan API image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-api:scan
+          version: v0.77.0
+          format: table
+          exit-code: "1"
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan dashboard image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-dashboard:scan
+          version: v0.77.0
+          format: table
+          exit-code: "1"
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan decision service image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-decision-service:scan
+          version: v0.77.0
+          format: table
+          exit-code: "1"
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Scan NAD processor image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-nad-processor:scan
+          version: v0.77.0
+          format: table
+          exit-code: "1"
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - name: Generate API image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-api:scan
+          version: v0.77.0
+          format: cyclonedx
+          output: cyberguardian-api-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate dashboard image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-dashboard:scan
+          version: v0.77.0
+          format: cyclonedx
+          output: cyberguardian-dashboard-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate decision service image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-decision-service:scan
+          version: v0.77.0
+          format: cyclonedx
+          output: cyberguardian-decision-service-sbom.cdx.json
+          exit-code: "0"
+      - name: Generate NAD processor image SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cyberguardian-nad-processor:scan
+          version: v0.77.0
+          format: cyclonedx
+          output: cyberguardian-nad-processor-sbom.cdx.json
+          exit-code: "0"
+      - name: Upload container SBOMs
+        uses: actions/upload-artifact@v5
+        with:
+          name: cyberguardian-container-sboms
+          path: cyberguardian-*-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
   containment-integration:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install isolated firewall test tools
         run: |
           sudo apt-get update
