@@ -20,14 +20,18 @@ Regeneration instructions are in `docs/DEPENDENCY_LOCKING.md`. Do not hand-edit 
 
 ## Base image policy and CVE remediation
 
-Production images use `python:3.12-slim-bookworm`. The first Debian 13 scan exposed a cluster of HIGH util-linux findings; Debian's tracker marks the relevant util-linux code as fixed/not affected in Bookworm but vulnerable in Trixie. The Bookworm base is therefore intentional, not a scanner workaround. The Dockerfiles explicitly upgrade libzstd1 and util-linux packages, and CI asserts their installed versions before Trivy scans.
+Production images use `ubuntu:24.04` and install Python 3.12 from the Ubuntu archive into an isolated virtual environment. Image builds apply available OS security updates. CI asserts the Ubuntu release, fixed util-linux and gzip package versions, and Python 3.12 runtime before Trivy scans.
+
+Ubuntu's security tracker marks util-linux CVE-2026-53613 fixed in Ubuntu 24.04, gzip CVE-2026-41992 fixed in Ubuntu 24.04, and zlib CVE-2023-45853 not affected for the Ubuntu zlib package. The SQLite CVE-2025-7458 affected version range is not in the Ubuntu 24.04 release. The newer libzstd CVE-2026-124851 is marked "needs evaluation" by Ubuntu; it is not suppressed and remains subject to the exact-image Trivy scan.
 
 References:
-- [Debian CVE-2026-76642 tracker](https://security-tracker.debian.org/tracker/CVE-2026-76642)
-- [Debian CVE-2026-78408 tracker](https://security-tracker.debian.org/tracker/CVE-2026-78408)
-- [Debian CVE-2026-124851 tracker](https://security-tracker.debian.org/tracker/CVE-2026-124851)
+- [Ubuntu util-linux CVE-2026-53613](https://ubuntu.com/security/CVE-2026-53613)
+- [Ubuntu gzip USN-8512-1](https://ubuntu.com/security/notices/USN-8512-1)
+- [Ubuntu zlib CVE-2023-45853](https://ubuntu.com/security/CVE-2023-45853)
+- [Ubuntu SQLite CVE-2025-7458](https://ubuntu.com/security/CVE-2025-7458)
+- [Ubuntu libzstd CVE-2026-124851](https://ubuntu.com/security/CVE-2026-124851)
 
-CI records the multi-architecture manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
+CI records the multi-architecture Ubuntu base manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
 
 ## Release rule
 
