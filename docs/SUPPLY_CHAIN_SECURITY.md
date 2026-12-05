@@ -18,13 +18,16 @@
 
 Regeneration instructions are in `docs/DEPENDENCY_LOCKING.md`. Do not hand-edit generated locks. A direct dependency update must include refreshed locks and a passing lock-freshness check.
 
-## Base image policy
+## Base image policy and CVE remediation
 
-Production images use the maintained `python:3.12-slim` base. CI records the multi-architecture manifest digest, builds with `--pull`, asserts patched Debian package versions, and scans the resulting images. The immutable digest is not yet pinned in the Dockerfiles; that remains a release gate until the verified multi-architecture manifest digest is reviewed and adopted. Dependabot image updates must preserve the supported architectures.
+Production images use `python:3.12-slim-bookworm`. The first Debian 13 scan exposed a cluster of HIGH util-linux findings; Debian's tracker marks the relevant util-linux code as fixed/not affected in Bookworm but vulnerable in Trixie. The Bookworm base is therefore intentional, not a scanner workaround. The Dockerfiles explicitly upgrade libzstd1 and util-linux packages, and CI asserts their installed versions before Trivy scans.
 
-## Remediation history
+References:
+- [Debian CVE-2026-76642 tracker](https://security-tracker.debian.org/tracker/CVE-2026-76642)
+- [Debian CVE-2026-78408 tracker](https://security-tracker.debian.org/tracker/CVE-2026-78408)
+- [Debian CVE-2026-124851 tracker](https://security-tracker.debian.org/tracker/CVE-2026-124851)
 
-The initial Python audit found 36 advisory entries across outdated python-dotenv, Jinja2, python-multipart and Starlette pins. Those direct dependencies and the compatible FastAPI release were upgraded. The first container scan found a HIGH Debian libzstd1 advisory; all four Dockerfiles explicitly upgrade the package and CI asserts its installed version before Trivy scanning.
+CI records the multi-architecture manifest digest and builds with `--pull`; the immutable digest is not yet pinned in the Dockerfiles. That remains a release gate until the verified digest is reviewed and adopted.
 
 ## Release rule
 

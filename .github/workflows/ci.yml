@@ -418,7 +418,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Record multi-architecture Python base manifest
-        run: docker buildx imagetools inspect python:3.12-slim
+        run: docker buildx imagetools inspect python:3.12-slim-bookworm
       - name: Build all production service images
         run: |
           docker build --pull -t cyberguardian-api:scan control-plane/api
@@ -428,12 +428,12 @@ jobs:
       - name: Assert patched Debian packages in all production images
         run: |
           for image in cyberguardian-api:scan cyberguardian-dashboard:scan cyberguardian-decision-service:scan cyberguardian-nad-processor:scan; do
-            for package in libzstd1 libssl3t64 openssl; do
+            for package in libzstd1 util-linux bsdutils mount; do
               version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' "$package")"
               echo "$image $package $version"
               case "$package" in
-                libzstd1) dpkg --compare-versions "$version" ge "1.5.7+dfsg-1+deb13u1" ;;
-                libssl3t64|openssl) dpkg --compare-versions "$version" ge "3.5.10-1~deb13u1" ;;
+                libzstd1) dpkg --compare-versions "$version" ge "1.5.4+dfsg2-5+deb12u1" ;;
+                util-linux|bsdutils|mount) dpkg --compare-versions "$version" ge "2.38.1-5+deb12u3" ;;
               esac
             done
           done

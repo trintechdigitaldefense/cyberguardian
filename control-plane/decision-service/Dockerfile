@@ -1,6 +1,6 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 RUN apt-get update \
-    && apt-get install --no-install-recommends --only-upgrade -y openssl libssl3t64 openssl-provider-legacy libzstd1 libzstd1 \
+    && apt-get install --no-install-recommends --only-upgrade -y openssl libssl3 openssl-provider-legacy libzstd1 util-linux bsdutils mount util-linux-extra libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 cyberguardian \
     && useradd --system --uid 10001 --gid 10001 --home-dir /nonexistent \
