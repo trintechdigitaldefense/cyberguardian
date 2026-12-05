@@ -364,7 +364,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Record multi-architecture Python base manifest
-        run: docker buildx imagetools inspect python:3.12-slim-bookworm
+        run: docker buildx imagetools inspect ubuntu:24.04
       - name: Build all production service images
         run: |
           docker build --pull -t cyberguardian-api:scan control-plane/api
@@ -374,14 +374,15 @@ jobs:
       - name: Assert patched Debian packages in all production images
         run: |
           for image in cyberguardian-api:scan cyberguardian-dashboard:scan cyberguardian-decision-service:scan cyberguardian-nad-processor:scan; do
-            for package in libzstd1 util-linux bsdutils mount; do
-              version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' "$package")"
-              echo "$image $package $version"
-              case "$package" in
-                libzstd1) dpkg --compare-versions "$version" ge "1.5.4+dfsg2-5+deb12u1" ;;
-                util-linux|bsdutils|mount) dpkg --compare-versions "$version" ge "2.38.1-5+deb12u3" ;;
-              esac
-            done
+            os_release="$(docker run --rm --entrypoint cat "$image" /etc/os-release)"
+            grep -q 'VERSION_ID="24.04"' <<< "$os_release"
+            util_version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' util-linux)"
+            gzip_version="$(docker run --rm --user 0 --entrypoint dpkg-query "$image" -W -f='${Version}' gzip)"
+            echo "$image util-linux $util_version"
+            echo "$image gzip $gzip_version"
+            dpkg --compare-versions "$util_version" ge "2.39.3-9ubuntu6.6"
+            dpkg --compare-versions "$gzip_version" ge "1.12-1ubuntu3.2"
+            docker run --rm --entrypoint python "$image" -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
           done
       - name: Scan API image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
